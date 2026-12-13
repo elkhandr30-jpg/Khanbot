@@ -1,37 +1,35 @@
-# Khan Bot
+# Retro Messenger (uso familiar)
 
-Servicio de accesibilidad para inDrive (conductor). Reglas:
-- Cliente paga >= nuestro precio  -> acepta el precio del cliente.
-- Cliente paga menos              -> escribe NUESTRO precio con el lapiz (calculado, o tarifa minima si el viaje no llega a la base).
-- Omite si: recogida > maximo, recorrido > maximo, o viaje con paradas (si no las aceptas).
-Nuestro precio = km del viaje x precio/km, redondeado, con piso en el precio minimo.
+App web empaquetada como APK con Capacitor. Backend: Supabase.
+Incluye login, contactos con estado en línea, mensaje personal, chat en tiempo real y zumbido (vibración + sacudida + sonido).
 
-## Instalar
-Android Studio: abrir la carpeta > Build > Build APK(s) (o Run con el telefono por USB).
-Si la sincronizacion falla por Gradle, ya incluye gradle/wrapper/gradle-wrapper.properties (Gradle 8.7).
-Sin PC: subir la carpeta a GitHub y bajar el APK desde Actions.
+## 1. Supabase
+1. Crea un proyecto en supabase.com.
+2. SQL Editor → pega `supabase/schema.sql` → Run.
+3. Authentication → Providers → Email → desactiva "Confirm email" (más cómodo para la familia).
+4. Project Settings → API: copia **Project URL** y **anon key**.
 
-## Primer uso
-1. Abrir Khan Bot > Abrir ajustes de accesibilidad > Khan Bot > activar.
-   (Android 13+: Ajustes > Apps > Khan Bot > menu ... > Permitir ajustes restringidos.)
-   Xiaomi: inicio automatico ON y bateria sin restricciones.
-2. Aparece el boton flotante OFF/ON: toca = encender/apagar, arrastra = mover, mantener pulsado = menu.
-3. Dejar "Modo prueba" ACTIVADO: solo avisa y registra. Revisar que lea bien km y precio.
+## 2. Compilar con GitHub (sin instalar nada)
+1. Sube esta carpeta a un repo nuevo de GitHub (rama `main`).
+2. (Opcional, ya vienen tus claves por defecto en el workflow) Settings → Secrets and variables → Actions → crea:
+   - `VITE_SUPABASE_URL`
+   - `VITE_SUPABASE_ANON_KEY`
+3. Pestaña Actions → "Build APK" → Run workflow.
+4. Al terminar, descarga el artefacto `retro-messenger-apk` → `app-debug.apk` e instálalo en los teléfonos.
 
-## Calibrar el lapiz (importante)
-Con una solicitud de inDrive abierta:
-1. Mantener pulsado el boton flotante > "Probar lapiz (sin enviar)".
-   Abre el lapiz, escribe el precio minimo y NO confirma. Si funciona, listo.
-2. Si dice "No encontre el lapiz": menu > "Calibrar lapiz" y tocar el lapiz en pantalla (guarda la posicion).
-3. Si no aparece el campo o no escribe: en la app, "Compartir diagnostico del lapiz" y "Compartir volcado completo"
-   (menu > Volcar pantalla) y enviarlos para ajustar.
-4. Cuando "Probar lapiz" funcione, apagar "Modo prueba" y encender el bot.
+## 3. Compilar con Android Studio
+```bash
+cp .env.example .env      # rellena tus claves
+npm install
+npm run build
+npx cap add android
+npx cap sync android
+npx cap open android      # Run ▶ o Build > Build APK
+```
 
-## Novedades v2.4
-- El km del viaje (A->B) NO es texto en inDrive: esta en la burbuja del mapa. Khan Bot toma una captura, recorta la burbuja
-  y la lee con OCR (ML Kit, sin internet). Burbuja azul = recogida, verde/lima = viaje. Necesita Android 11+.
-  Tras instalar, desactiva y vuelve a activar el servicio de accesibilidad (permiso nuevo: captura de pantalla).
-- Precio = km del viaje x precio por km (el minimo solo si el calculo queda bajo la base).
-- En la lista de solicitudes elige solo las de recogida dentro de tu rango (la mas cercana primero) y las abre.
-  Ignora las ya vistas por 3 min y se pausa 20 s tras enviar/aceptar una oferta.
-- Si el OCR falla, "diagnostico_lapiz.txt" guarda una linea "OCR burbujas: ..." para ajustar.
+## Sonidos
+Pon tus mp3 en `public/sounds/` (`nudge.mp3`, `message.mp3`, `online.mp3`). Si faltan, suenan pitidos de respaldo.
+
+## Límites
+- El zumbido y los avisos funcionan con la app abierta. Con la app cerrada hacen falta notificaciones push (Firebase + Edge Function).
+- La lista de contactos muestra a todos los que creen cuenta (pensado para familia). Usa un proyecto Supabase privado y no compartas la URL.
