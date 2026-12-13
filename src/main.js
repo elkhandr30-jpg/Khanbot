@@ -48,32 +48,69 @@ const stOf = (id) => online[id] || 'offline'
 const avatar = (p, st, small) =>
   `<div class="avatar ${small ? 'sm' : ''}" style="background:${colorOf(p.id)}">${initial(p.display_name)}<span class="dot ${st}"></span></div>`
 
-/* ---------- login ---------- */
-function renderLogin(err = '') {
+/* ---------- login / registro ---------- */
+const ERR = (m = '') => {
+  const t = m.toLowerCase()
+  if (t.includes('invalid login')) return 'Correo o contraseña incorrectos.'
+  if (t.includes('already registered')) return 'Ese correo ya tiene cuenta. Ve a Iniciar sesión.'
+  if (t.includes('at least 6')) return 'La contraseña debe tener mínimo 6 caracteres.'
+  if (t.includes('not confirmed')) return 'Correo sin confirmar. Desactiva "Confirm email" en Supabase.'
+  if (t.includes('rate limit')) return 'Demasiados intentos. Espera un momento.'
+  if (t.includes('valid email') || t.includes('missing email')) return 'Escribe un correo válido.'
+  return m
+}
+const setErr = (t) => { const e = $('#err'); if (e) e.textContent = t }
+
+function renderLogin(email = '') {
   screen = 'login'
   app.innerHTML = `
   <div class="titlebar">Retro Messenger</div>
   <div class="panel login">
     <div class="big">☻</div>
-    <label>Nombre (solo para crear cuenta)</label><input id="name" autocomplete="nickname" />
-    <label>Correo</label><input id="email" type="email" autocomplete="email" />
+    <label>Correo</label><input id="email" type="email" autocomplete="email" value="${esc(email)}" />
     <label>Contraseña</label><input id="pass" type="password" autocomplete="current-password" />
-    <div class="err">${esc(err)}</div>
-    <div class="row"><button class="btn primary" id="in">Iniciar sesión</button><button class="btn" id="up">Crear cuenta</button></div>
+    <div class="err" id="err"></div>
+    <button class="btn primary" id="in">Iniciar sesión</button>
+    <button class="btn" id="goup">¿No tienes cuenta? Crear cuenta</button>
   </div>`
-  const creds = () => ({ email: $('#email').value.trim(), password: $('#pass').value })
   $('#in').onclick = async () => {
-    const { error } = await sb.auth.signInWithPassword(creds())
-    error ? renderLogin(error.message) : start()
-  }
-  $('#up').onclick = async () => {
-    const name = $('#name').value.trim()
-    if (!name) return renderLogin('Escribe tu nombre para crear la cuenta.')
-    const { data, error } = await sb.auth.signUp({ ...creds(), options: { data: { display_name: name } } })
-    if (error) return renderLogin(error.message)
-    if (!data.session) return renderLogin('Cuenta creada. Confirma tu correo e inicia sesión.')
+    const email = $('#email').value.trim(), password = $('#pass').value
+    if (!email || !password) return setErr('Escribe tu correo y contraseña.')
+    $('#in').disabled = true; setErr('Entrando…')
+    const { error } = await sb.auth.signInWithPassword({ email, password })
+    if (error) { $('#in').disabled = false; return setErr(ERR(error.message)) }
     start()
   }
+  $('#goup').onclick = () => renderRegister($('#email').value)
+}
+
+function renderRegister(email = '') {
+  screen = 'register'
+  app.innerHTML = `
+  <div class="titlebar">Crear cuenta</div>
+  <div class="panel login">
+    <label>Tu nombre</label><input id="name" autocomplete="nickname" />
+    <label>Correo</label><input id="email" type="email" autocomplete="email" value="${esc(email)}" />
+    <label>Contraseña (mínimo 6 caracteres)</label><input id="pass" type="password" autocomplete="new-password" />
+    <label>Repite la contraseña</label><input id="pass2" type="password" autocomplete="new-password" />
+    <div class="err" id="err"></div>
+    <button class="btn primary" id="up">Crear cuenta</button>
+    <button class="btn" id="goin">Ya tengo cuenta</button>
+  </div>`
+  $('#up').onclick = async () => {
+    const name = $('#name').value.trim(), email = $('#email').value.trim()
+    const password = $('#pass').value, pass2 = $('#pass2').value
+    if (!name) return setErr('Escribe tu nombre.')
+    if (!email) return setErr('Escribe tu correo.')
+    if (password.length < 6) return setErr('La contraseña debe tener mínimo 6 caracteres.')
+    if (password !== pass2) return setErr('Las contraseñas no coinciden.')
+    $('#up').disabled = true; setErr('Creando cuenta…')
+    const { data, error } = await sb.auth.signUp({ email, password, options: { data: { display_name: name } } })
+    if (error) { $('#up').disabled = false; return setErr(ERR(error.message)) }
+    if (data.session) return start()
+    renderLogin(email); setErr('Cuenta creada. Ya puedes iniciar sesión.')
+  }
+  $('#goin').onclick = () => renderLogin($('#email').value)
 }
 
 /* ---------- datos ---------- */
@@ -81,8 +118,8 @@ async function start() {
   const { data: { session } } = await sb.auth.getSession()
   if (!session) return renderLogin()
   me = session.user
-  const { data: p } = await sb.from('profiles').select('*').eq('id', me.id).single()
-  profile = p
+  const { data: p } = await sb.from('profiles').select('*').eq('id', me.id).maybeSingle()
+  profile = p || { id: me.id, display_name: (me.email || 'Yo').split('@')[0], personal_message: '' }
   await loadContacts()
   connect()
   renderContacts()
