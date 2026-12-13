@@ -7,6 +7,9 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+        defaults:
+      run:
+        working-directory: retro-messenger
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -31,4 +34,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: retro-messenger-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+                    path: retro-messenger/android/app/build/outputs/apk/debug/app-debug.apk
